@@ -1,0 +1,1893 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1216">
+<meta name="description" content="Mi Semana — horario semanal personal con seguimiento de estados y hábitos diarios.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f1216'/%3E%3Crect x='18' y='24' width='64' height='58' rx='10' fill='none' stroke='%238fd18f' stroke-width='6'/%3E%3Cline x1='18' y1='42' x2='82' y2='42' stroke='%238fd18f' stroke-width='6'/%3E%3Ccircle cx='38' cy='60' r='6' fill='%23e0b81e'/%3E%3Ccircle cx='62' cy='60' r='6' fill='%232e9e57'/%3E%3C/svg%3E">
+<!-- PWA: manifest e ícono de iOS; en file:// simplemente se ignoran (404 silencioso) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Mi Semana</title>
+<style>
+  :root{
+    --fondo:#0f1216;
+    --fondo-alto:#151a21;
+    --tarjeta:#171d25;
+    --tarjeta-borde:rgba(255,255,255,.07);
+    --tinta:#e9edf3;
+    --tinta-suave:#9aa5b4;
+    --tinta-tenue:#5d6878;
+    --acento:#8fd18f;
+    --e-pendiente:#aab3c0;
+    --e-rojo:#e0455f;
+    --e-amarillo:#e0b81e;
+    --e-verde-claro:#8fd18f;
+    --e-verde-oscuro:#2e9e57;
+    --agua:#3b9ddd;
+    --f-display:"Avenir Next Condensed","AvenirNextCondensed-DemiBold","Arial Narrow","Roboto Condensed",sans-serif-condensed,sans-serif;
+    --f-cuerpo:"Avenir Next","Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+    --f-mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,monospace;
+    --radio:18px;
+    --nav-alto:64px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  /* !important: el visor de artifacts fuerza color-scheme:light con estilo inline */
+  html{color-scheme:dark !important}
+  /* html body: mayor especificidad para que ningún tema externo (p. ej. el visor
+     de artifacts en modo claro) pise el fondo y el color de la app, que es oscura a propósito */
+  html body{
+    font-family:var(--f-cuerpo);
+    background:
+      radial-gradient(120% 55% at 50% -10%, rgba(63,111,224,.14), transparent 60%),
+      radial-gradient(90% 40% at 90% 110%, rgba(46,158,87,.08), transparent 60%),
+      var(--fondo);
+    background-attachment:fixed;
+    color:var(--tinta);
+    min-height:100dvh;
+    padding-bottom:calc(var(--nav-alto) + env(safe-area-inset-bottom) + 16px);
+  }
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  input,select{font:inherit;color:inherit}
+
+  /* ---------- cabecera ---------- */
+  header{
+    display:flex;align-items:baseline;justify-content:space-between;
+    padding:calc(14px + env(safe-area-inset-top)) 18px 6px;
+    color:var(--tinta);
+  }
+  header h1{
+    font-family:var(--f-display);
+    font-size:1.05rem;font-weight:600;
+    letter-spacing:.28em;text-transform:uppercase;
+  }
+  header h1 span{color:var(--acento)}
+  #semana-id{font-family:var(--f-mono);font-size:.72rem;color:var(--tinta-tenue);letter-spacing:.08em}
+
+  main{padding:0 16px;max-width:560px;margin:0 auto;color:var(--tinta)}
+  .pantalla{display:none;animation:aparecer .25s ease-out}
+  .pantalla.activa{display:block}
+  @keyframes aparecer{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* ---------- pantalla AHORA ---------- */
+  #reloj-grande{
+    font-family:var(--f-display);
+    font-size:clamp(3.4rem,17vw,4.6rem);
+    font-weight:600;line-height:1;
+    letter-spacing:.02em;
+    font-variant-numeric:tabular-nums;
+    text-align:center;margin-top:10px;
+  }
+  #reloj-grande small{font-size:.35em;color:var(--tinta-tenue);font-weight:500;letter-spacing:.1em}
+  #fecha-hoy{
+    text-align:center;color:var(--tinta-suave);
+    font-size:.85rem;margin:4px 0 18px;letter-spacing:.04em;
+  }
+  #fecha-hoy b{color:var(--acento);font-weight:600}
+
+  .tarjeta{
+    background:linear-gradient(180deg, rgba(255,255,255,.025), transparent 40%), var(--tarjeta);
+    border:1px solid var(--tarjeta-borde);
+    border-radius:var(--radio);
+    padding:16px;
+    margin-bottom:14px;
+    box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .rotulo{
+    display:flex;align-items:center;gap:8px;
+    font-family:var(--f-display);
+    font-size:.78rem;font-weight:600;letter-spacing:.3em;text-transform:uppercase;
+    color:var(--tinta-suave);margin-bottom:10px;
+  }
+  .rotulo .punto{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--acento);
+    animation:latido 2s ease-in-out infinite;
+  }
+  @keyframes latido{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.75)}}
+
+  .chip-cat{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--tinta-suave);
+    border:1px solid var(--tarjeta-borde);
+    border-radius:99px;padding:3px 10px 3px 6px;margin-bottom:8px;
+  }
+  .chip-cat i{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+  .actividad-nombre{
+    font-family:var(--f-display);
+    font-size:clamp(1.7rem,7.5vw,2.2rem);
+    font-weight:600;line-height:1.08;
+  }
+  .actividad-horas{
+    font-family:var(--f-mono);
+    font-size:.85rem;color:var(--tinta-suave);
+    margin:6px 0 12px;letter-spacing:.04em;
+  }
+  .barra-tiempo{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .barra-tiempo div{height:100%;border-radius:99px;transition:width .6s ease}
+  .tiempo-restante{
+    font-size:.82rem;color:var(--tinta-suave);margin-top:8px;
+    display:flex;justify-content:space-between;
+    font-variant-numeric:tabular-nums;
+  }
+
+  .fila-estados{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .btn-estado{
+    flex:1;min-width:56px;
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:8px 4px;border-radius:12px;
+    border:1.5px solid var(--col, var(--tinta-tenue));
+    color:var(--col, var(--tinta-suave));
+    font-size:.62rem;font-weight:600;letter-spacing:.02em;
+    transition:transform .12s ease, background .15s ease;
+  }
+  .btn-estado .icono{font-size:1rem;line-height:1;font-weight:700}
+  .btn-estado:active{transform:scale(.93)}
+  .btn-estado.elegido{background:var(--col);color:#10151b;box-shadow:0 4px 14px color-mix(in srgb, var(--col) 40%, transparent)}
+
+  .tarjeta-sigue{display:flex;align-items:center;gap:14px}
+  .tarjeta-sigue .hora-sigue{
+    font-family:var(--f-mono);font-size:1.1rem;font-weight:700;
+    color:var(--tinta);white-space:nowrap;
+  }
+  .tarjeta-sigue .cuerpo{flex:1;min-width:0}
+  .tarjeta-sigue .nombre{font-weight:600;font-size:1rem;line-height:1.2}
+  .tarjeta-sigue .en{font-size:.78rem;color:var(--tinta-tenue);margin-top:2px}
+
+  /* ---------- subtareas (checks por actividad) ---------- */
+  .subtareas{margin-top:14px;border-top:1px dashed rgba(255,255,255,.1);padding-top:10px}
+  .subtareas .titulo-sub{
+    font-family:var(--f-display);font-size:.72rem;font-weight:600;
+    letter-spacing:.25em;text-transform:uppercase;color:var(--tinta-tenue);
+    margin-bottom:8px;
+  }
+  .subtarea{
+    display:flex;align-items:center;gap:10px;
+    padding:7px 2px;font-size:.92rem;
+  }
+  .subtarea input[type=checkbox]{
+    width:20px;height:20px;flex:none;
+    accent-color:var(--e-verde-oscuro);
+  }
+  .subtarea span{flex:1;min-width:0;overflow-wrap:anywhere}
+  .subtarea.hecha span{color:var(--tinta-tenue);text-decoration:line-through}
+  .subtarea .borrar{
+    width:28px;height:28px;border-radius:8px;flex:none;
+    color:var(--tinta-tenue);font-size:1.05rem;
+  }
+  .subtarea .borrar:active{color:var(--e-rojo)}
+  .agregar-tarea{display:flex;gap:8px;margin-top:6px}
+  .agregar-tarea input{
+    flex:1;min-width:0;
+    background:rgba(255,255,255,.05);
+    border:1px solid var(--tarjeta-borde);
+    border-radius:10px;padding:8px 12px;
+    font-size:.9rem;color:var(--tinta);
+  }
+  .agregar-tarea input::placeholder{color:var(--tinta-tenue)}
+
+  /* ---------- hábitos diarios ---------- */
+  .habito{
+    display:flex;align-items:center;gap:12px;
+    padding:11px 0;
+  }
+  .habito + .habito{border-top:1px dashed rgba(255,255,255,.08)}
+  .habito .etiqueta{flex:1;font-size:.92rem;min-width:0;overflow-wrap:anywhere}
+  .habito .etiqueta small{display:block;color:var(--tinta-tenue);font-size:.72rem;margin-top:1px}
+  .habito.cumplido .etiqueta{color:var(--e-verde-claro)}
+
+  .vasos{display:flex;gap:5px;align-items:center}
+  .vaso{
+    width:16px;height:24px;
+    border:1.5px solid var(--agua);
+    border-radius:3px 3px 6px 6px;
+    background:linear-gradient(to top, var(--agua) var(--lleno,0%), transparent var(--lleno,0%));
+    transition:background .2s ease;
+  }
+  .agua-num{font-family:var(--f-mono);font-size:.8rem;color:var(--tinta-suave);min-width:2.4em;text-align:right}
+  .btn-mini{
+    width:34px;height:34px;border-radius:10px;
+    border:1px solid var(--tarjeta-borde);
+    background:rgba(255,255,255,.04);
+    font-size:1.1rem;font-weight:700;color:var(--tinta-suave);
+    display:grid;place-items:center;flex:none;
+  }
+  .btn-mini:active{transform:scale(.9)}
+
+  .btn-check{
+    width:44px;height:34px;border-radius:10px;
+    border:1.5px solid var(--tinta-tenue);
+    display:grid;place-items:center;
+    font-size:1rem;font-weight:700;color:transparent;
+    transition:all .15s ease;flex:none;
+  }
+  .btn-check.hecho{border-color:var(--e-verde-oscuro);background:var(--e-verde-oscuro);color:#0f1216}
+
+  /* ---------- pantalla SEMANA ---------- */
+  .vista-toggle{
+    display:flex;gap:4px;
+    background:var(--tarjeta);
+    border:1px solid var(--tarjeta-borde);
+    border-radius:13px;padding:3px;
+    margin-top:14px;
+  }
+  .vista-toggle button{
+    flex:1;padding:8px 0;border-radius:10px;
+    font-family:var(--f-display);font-size:.75rem;font-weight:600;
+    letter-spacing:.2em;text-transform:uppercase;
+    color:var(--tinta-tenue);
+  }
+  .vista-toggle button.sel{background:var(--tinta);color:#10151b}
+
+  .chips-dias{
+    display:flex;gap:6px;
+    overflow-x:auto;padding:12px 2px 14px;
+    scrollbar-width:none;
+  }
+  .chips-dias::-webkit-scrollbar{display:none}
+  .chip-dia{
+    flex:1;min-width:44px;
+    padding:8px 2px;border-radius:12px;
+    border:1px solid var(--tarjeta-borde);
+    background:var(--tarjeta);
+    text-align:center;
+    font-family:var(--f-display);font-weight:600;font-size:.95rem;letter-spacing:.05em;
+    color:var(--tinta-suave);
+    position:relative;
+  }
+  .chip-dia small{display:block;font-family:var(--f-cuerpo);font-size:.55rem;font-weight:400;color:var(--tinta-tenue);letter-spacing:.04em}
+  .chip-dia.hoy::after{
+    content:"";position:absolute;top:5px;right:7px;
+    width:5px;height:5px;border-radius:50%;background:var(--acento);
+  }
+  .chip-dia.sel{background:var(--tinta);color:#10151b;border-color:var(--tinta)}
+  .chip-dia.sel small{color:#4a5462}
+
+  #titulo-dia{
+    font-family:var(--f-display);font-size:1.5rem;font-weight:600;
+    margin:2px 2px 2px;letter-spacing:.02em;
+  }
+  #etiqueta-dia{color:var(--tinta-tenue);font-size:.8rem;margin:0 2px 12px;letter-spacing:.06em;text-transform:uppercase}
+
+  .bloque{
+    width:100%;text-align:left;
+    display:grid;grid-template-columns:52px 4px 1fr auto;gap:12px;align-items:center;
+    padding:10px 12px 10px 10px;
+    border-radius:14px;
+    border:1px solid var(--tarjeta-borde);
+    background:var(--tarjeta); /* respaldo si el navegador no soporta color-mix */
+    background:color-mix(in srgb, var(--col-estado, transparent) 13%, var(--tarjeta));
+    color:var(--tinta);
+    margin-bottom:7px;
+    transition:transform .1s ease;
+  }
+  .bloque:active{transform:scale(.985)}
+  .bloque.ahora-mismo{border-color:var(--acento);box-shadow:0 0 0 1px var(--acento), 0 6px 20px rgba(143,209,143,.12)}
+  .bloque .hora{
+    font-family:var(--f-mono);font-size:.72rem;line-height:1.5;
+    color:var(--tinta-suave);font-variant-numeric:tabular-nums;
+  }
+  .bloque .lomo{width:4px;height:34px;border-radius:99px;background:var(--col-cat,#555)}
+  .bloque .nombre{font-size:.92rem;font-weight:500;line-height:1.25;min-width:0}
+  .bloque .nombre small{display:block;font-size:.68rem;color:var(--tinta-tenue);margin-top:1px}
+  .sello-estado{
+    font-family:var(--f-mono);
+    font-size:.78rem;font-weight:700;
+    color:var(--col-estado,var(--tinta-tenue));
+    min-width:2em;text-align:center;
+  }
+  .bloque.pend .sello-estado{color:var(--tinta-tenue);font-weight:400}
+
+  /* vista de la semana completa (lista de los 7 días) */
+  .cab-lista{
+    width:100%;display:flex;align-items:baseline;gap:10px;
+    font-family:var(--f-display);font-size:1.2rem;font-weight:600;
+    color:var(--tinta);text-align:left;letter-spacing:.02em;
+    padding:18px 2px 8px;
+  }
+  .cab-lista .eti{
+    font-family:var(--f-cuerpo);font-size:.7rem;font-weight:400;
+    color:var(--tinta-tenue);text-transform:uppercase;letter-spacing:.06em;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+  }
+  .cab-lista .hoy-chip{
+    margin-left:auto;flex:none;
+    font-family:var(--f-cuerpo);font-size:.62rem;font-weight:700;
+    color:#10151b;background:var(--acento);
+    border-radius:99px;padding:2px 9px;letter-spacing:.08em;
+  }
+  .nota-malla{color:var(--tinta-tenue);font-size:.72rem;margin-top:12px;text-align:center}
+
+  /* ---------- pantalla AJUSTES ---------- */
+  .btn-grande{
+    width:100%;display:flex;align-items:center;gap:12px;
+    padding:14px 16px;margin-bottom:10px;
+    border-radius:14px;
+    border:1px solid var(--tarjeta-borde);
+    background:var(--tarjeta);
+    font-size:.95rem;font-weight:600;text-align:left;
+  }
+  .btn-grande span.ic{font-size:1.2rem}
+  .btn-grande small{display:block;font-weight:400;font-size:.75rem;color:var(--tinta-tenue);margin-top:2px}
+  .btn-grande.peligro{color:var(--e-rojo)}
+  .fila-habito-cfg{
+    width:100%;display:flex;align-items:center;gap:10px;
+    padding:10px 4px;text-align:left;font-size:.92rem;
+  }
+  .fila-habito-cfg + .fila-habito-cfg{border-top:1px dashed rgba(255,255,255,.08)}
+  .fila-habito-cfg .detalle{flex:1;min-width:0;overflow-wrap:anywhere}
+  .fila-habito-cfg small{display:block;color:var(--tinta-tenue);font-size:.72rem}
+  .fila-habito-cfg .lapiz{color:var(--tinta-tenue);font-size:1rem}
+  .leyenda{display:flex;flex-direction:column;gap:8px;font-size:.85rem;color:var(--tinta-suave)}
+  .leyenda div{display:flex;align-items:center;gap:10px}
+  .leyenda i{width:14px;height:14px;border-radius:4px;display:inline-block;flex:none}
+  #aviso{
+    position:fixed;left:50%;bottom:calc(var(--nav-alto) + 26px);
+    transform:translateX(-50%) translateY(20px);
+    background:var(--tinta);color:#10151b;
+    font-size:.85rem;font-weight:600;
+    padding:10px 18px;border-radius:99px;
+    opacity:0;pointer-events:none;
+    transition:all .25s ease;
+    white-space:nowrap;z-index:60;
+  }
+  #aviso.ver{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---------- pantalla RESUMEN ---------- */
+  .fila-cat{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:.82rem}
+  .fila-cat .nombre-cat{flex:0 0 122px;display:flex;align-items:center;gap:7px;color:var(--tinta-suave);min-width:0}
+  .fila-cat .nombre-cat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fila-cat i{width:9px;height:9px;border-radius:50%;flex:none}
+  .fila-cat .pista{flex:1;height:7px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .fila-cat .pista div{height:100%;border-radius:99px}
+  .fila-cat .num{font-family:var(--f-mono);font-size:.72rem;color:var(--tinta-tenue);min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+  .item-res{
+    width:100%;text-align:left;
+    display:flex;gap:9px;align-items:baseline;
+    padding:8px 2px;font-size:.88rem;
+  }
+  .item-res + .item-res{border-top:1px dashed rgba(255,255,255,.07)}
+  .item-res .texto-res{flex:1;min-width:0;overflow-wrap:anywhere}
+  .item-res .cuando{font-family:var(--f-mono);font-size:.72rem;color:var(--tinta-tenue);white-space:nowrap}
+  .vacio-res{color:var(--tinta-tenue);font-size:.85rem}
+  .habito-res{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:.88rem}
+  .habito-res + .habito-res{border-top:1px dashed rgba(255,255,255,.08)}
+  .habito-res .etiqueta{flex:1;min-width:0;overflow-wrap:anywhere}
+  .puntos-dias{display:flex;gap:3px}
+  .puntos-dias i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.13)}
+  .puntos-dias i.si{background:var(--e-verde-oscuro)}
+  .habito-res .num{font-family:var(--f-mono);font-size:.75rem;color:var(--tinta-suave);min-width:2.4em;text-align:right}
+  .rachas{display:flex;flex-wrap:wrap;gap:8px}
+  .racha-chip{
+    border:1px solid var(--tarjeta-borde);
+    background:rgba(255,255,255,.04);
+    border-radius:99px;padding:5px 12px;
+    font-size:.78rem;color:var(--tinta-suave);
+  }
+
+  /* ---------- navegación ---------- */
+  nav{
+    position:fixed;left:0;right:0;bottom:0;z-index:40;
+    display:flex;justify-content:center;gap:4px;
+    padding:8px 16px calc(8px + env(safe-area-inset-bottom));
+    background:rgba(15,18,22,.82);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-top:1px solid var(--tarjeta-borde);
+  }
+  .btn-nav{
+    flex:1;max-width:130px;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    padding:6px 0;border-radius:12px;
+    color:var(--tinta-tenue);
+    font-family:var(--f-display);
+    font-size:.72rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;
+  }
+  .btn-nav .ic{font-size:1.15rem;line-height:1}
+  .btn-nav.activa{color:var(--acento)}
+
+  /* ---------- modales (hojas inferiores) ---------- */
+  .fondo-modal{
+    position:fixed;inset:0;z-index:50;
+    display:none;align-items:flex-end;justify-content:center;
+    background:rgba(5,7,10,.6);
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  }
+  .fondo-modal.abierto{display:flex}
+  .hoja{
+    width:100%;max-width:560px;
+    max-height:82dvh;overflow-y:auto;
+    color:var(--tinta);
+    background:var(--fondo-alto);
+    border:1px solid var(--tarjeta-borde);border-bottom:none;
+    border-radius:22px 22px 0 0;
+    padding:18px 18px calc(22px + env(safe-area-inset-bottom));
+    animation:subir .22s ease-out;
+  }
+  @keyframes subir{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+  .hoja .asa{width:38px;height:4px;border-radius:99px;background:var(--tinta-tenue);margin:0 auto 14px;opacity:.5}
+  .hoja h3{font-family:var(--f-display);font-size:1.25rem;font-weight:600;line-height:1.15}
+  .hoja .sub{font-family:var(--f-mono);font-size:.78rem;color:var(--tinta-tenue);margin:4px 0 14px}
+  .opcion-estado{
+    width:100%;display:flex;align-items:center;gap:12px;
+    padding:12px 14px;margin-bottom:8px;
+    border-radius:13px;
+    border:1.5px solid color-mix(in srgb, var(--col) 55%, transparent);
+    font-size:.95rem;font-weight:600;
+  }
+  .opcion-estado .icono{
+    width:30px;height:30px;border-radius:9px;
+    display:grid;place-items:center;
+    background:var(--col);color:#10151b;
+    font-family:var(--f-mono);font-weight:700;font-size:.85rem;flex:none;
+  }
+  .opcion-estado.elegido{background:color-mix(in srgb, var(--col) 18%, transparent)}
+  .opcion-estado.quitar{border-style:dashed;color:var(--tinta-suave);font-weight:400}
+  .opcion-estado.quitar .icono{background:transparent;border:1.5px dashed var(--tinta-tenue);color:var(--tinta-tenue)}
+
+  /* renombrar actividad */
+  .btn-renombrar{
+    font-size:.8rem;color:var(--tinta-suave);
+    border:1px dashed var(--tinta-tenue);
+    border-radius:99px;padding:5px 12px;
+    margin-bottom:2px;
+  }
+  .renombrar .acciones-hoja{flex-wrap:wrap;margin-top:0}
+  .renombrar .acciones-hoja .btn-hoja{flex:1 1 auto;padding:11px 10px;font-size:.85rem}
+  .nota-ren{font-size:.75rem;color:var(--tinta-tenue);margin:8px 0 2px}
+
+  /* formulario de hábito */
+  .campo{margin-bottom:12px}
+  .campo label{
+    display:block;font-family:var(--f-display);font-size:.7rem;font-weight:600;
+    letter-spacing:.22em;text-transform:uppercase;color:var(--tinta-tenue);
+    margin-bottom:5px;
+  }
+  .campo input,.campo select{
+    width:100%;
+    background:rgba(255,255,255,.05);
+    border:1px solid var(--tarjeta-borde);
+    border-radius:11px;padding:10px 12px;
+    font-size:.95rem;color:var(--tinta);
+  }
+  .campo select{appearance:none;-webkit-appearance:none}
+  .fila-campos{display:flex;gap:10px}
+  .fila-campos .campo{flex:1}
+  .fila-campos .campo.corto{flex:0 0 84px}
+  .acciones-hoja{display:flex;gap:10px;margin-top:6px}
+  .btn-hoja{
+    flex:1;padding:12px;border-radius:12px;
+    font-weight:700;font-size:.92rem;text-align:center;
+    background:var(--acento);color:#10151b;
+  }
+  .btn-hoja.secundario{background:rgba(255,255,255,.07);color:var(--tinta-suave);flex:0 0 auto;padding:12px 16px}
+  .btn-hoja.peligro{background:transparent;border:1.5px solid var(--e-rojo);color:var(--e-rojo);flex:0 0 auto;padding:12px 16px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Mi <span>Semana</span></h1>
+  <span id="semana-id"></span>
+</header>
+
+<main>
+  <!-- ============ AHORA ============ -->
+  <section id="pantalla-ahora" class="pantalla activa">
+    <div id="reloj-grande">--:--</div>
+    <p id="fecha-hoy"></p>
+
+    <div class="tarjeta" id="tarjeta-ahora">
+      <div class="rotulo"><span class="punto"></span> Ahora</div>
+      <div id="ahora-contenido"></div>
+    </div>
+
+    <div class="tarjeta tarjeta-sigue" id="tarjeta-sigue"></div>
+
+    <div class="tarjeta" id="tarjeta-bandeja" hidden>
+      <div class="rotulo">Pendientes de la semana pasada</div>
+      <div id="lista-bandeja"></div>
+    </div>
+
+    <div class="tarjeta">
+      <div class="rotulo">Hábitos del día</div>
+      <div id="lista-habitos"></div>
+    </div>
+  </section>
+
+  <!-- ============ RESUMEN ============ -->
+  <section id="pantalla-resumen" class="pantalla">
+    <div id="contenido-resumen"></div>
+  </section>
+
+  <!-- ============ SEMANA ============ -->
+  <section id="pantalla-semana" class="pantalla">
+    <div class="vista-toggle">
+      <button id="btn-vista-dia" class="sel">Día completo</button>
+      <button id="btn-vista-semana">Semana completa</button>
+    </div>
+
+    <div id="vista-dia">
+      <div class="chips-dias" id="chips-dias"></div>
+      <h2 id="titulo-dia"></h2>
+      <p id="etiqueta-dia"></p>
+      <div id="lista-bloques"></div>
+    </div>
+
+    <div id="vista-semana" hidden>
+      <div id="lista-semana"></div>
+      <p class="nota-malla">Toca cualquier actividad para marcar su estado o editar sus tareas.<br>Toca el nombre de un día para abrirlo en la vista de día.</p>
+    </div>
+  </section>
+
+  <!-- ============ AJUSTES ============ -->
+  <section id="pantalla-ajustes" class="pantalla">
+    <div class="tarjeta" style="margin-top:14px">
+      <div class="rotulo">Hábitos diarios</div>
+      <div id="lista-habitos-cfg"></div>
+      <button class="btn-grande" data-editar-habito="" style="margin:10px 0 0">
+        <span class="ic">＋</span>
+        <span>Agregar hábito<small>Un check simple o un contador con meta (como el agua)</small></span>
+      </button>
+    </div>
+
+    <div class="tarjeta">
+      <div class="rotulo">Exportar</div>
+      <button class="btn-grande" id="btn-descargar">
+        <span class="ic">⬇︎</span>
+        <span>Descargar JSON<small>Guarda el progreso de la semana como archivo</small></span>
+      </button>
+      <button class="btn-grande" id="btn-copiar">
+        <span class="ic">⧉</span>
+        <span>Copiar JSON<small>Copia el progreso al portapapeles</small></span>
+      </button>
+      <button class="btn-grande" id="btn-whatsapp" style="margin-bottom:0">
+        <span class="ic">💬</span>
+        <span>Copiar para WhatsApp<small>Resumen en texto plano, listo para pegar en un chat</small></span>
+      </button>
+    </div>
+
+    <div class="tarjeta">
+      <div class="rotulo">Semana</div>
+      <button class="btn-grande" id="btn-nueva-semana" style="margin-bottom:0">
+        <span class="ic">🌱</span>
+        <span>Nueva semana<small>Archiva la actual, copia la plantilla limpia y trae los pendientes reprogramados</small></span>
+      </button>
+    </div>
+
+    <div class="tarjeta">
+      <div class="rotulo">Leyenda de estados</div>
+      <div class="leyenda">
+        <div><i style="background:var(--e-pendiente)"></i> Pendiente — aún sin marcar</div>
+        <div><i style="background:var(--e-rojo)"></i> ✗ No la hice</div>
+        <div><i style="background:var(--e-amarillo)"></i> ½ A medias</div>
+        <div><i style="background:var(--e-verde-claro)"></i> ✓ Casi todo</div>
+        <div><i style="background:var(--e-verde-oscuro)"></i> ✓✓ Completo</div>
+      </div>
+      <p style="color:var(--tinta-tenue);font-size:.78rem;margin-top:12px">
+        Si una actividad tiene tareas, su color se calcula solo según los checks.
+        Marcar un estado a mano siempre gana sobre el automático.
+      </p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="btn-nav activa" data-ir="ahora"><span class="ic">◉</span>Ahora</button>
+  <button class="btn-nav" data-ir="semana"><span class="ic">▤</span>Semana</button>
+  <button class="btn-nav" data-ir="resumen"><span class="ic">◔</span>Resumen</button>
+  <button class="btn-nav" data-ir="ajustes"><span class="ic">⚙</span>Ajustes</button>
+</nav>
+
+<!-- hoja: detalle de actividad (subtareas + estado) -->
+<div id="modal" class="fondo-modal">
+  <div class="hoja">
+    <div class="asa"></div>
+    <h3 id="modal-titulo"></h3>
+    <p class="sub" id="modal-sub"></p>
+    <div id="modal-cuerpo"></div>
+  </div>
+</div>
+
+<!-- hoja: editar hábito -->
+<div id="modal-habito" class="fondo-modal">
+  <div class="hoja">
+    <div class="asa"></div>
+    <h3 id="habito-titulo"></h3>
+    <p class="sub" id="habito-sub"></p>
+    <div class="fila-campos">
+      <div class="campo corto">
+        <label for="campo-icono">Ícono</label>
+        <input id="campo-icono" maxlength="4" placeholder="💧">
+      </div>
+      <div class="campo">
+        <label for="campo-label">Nombre</label>
+        <input id="campo-label" maxlength="60" placeholder="Ej. Leer 10 páginas">
+      </div>
+    </div>
+    <div class="fila-campos">
+      <div class="campo">
+        <label for="campo-tipo">Tipo</label>
+        <select id="campo-tipo">
+          <option value="check">Check (sí / no)</option>
+          <option value="conteo">Contador con meta</option>
+        </select>
+      </div>
+      <div class="campo corto" id="campo-meta-caja">
+        <label for="campo-meta">Meta</label>
+        <input id="campo-meta" type="number" min="1" max="99" value="5" inputmode="numeric">
+      </div>
+    </div>
+    <div class="acciones-hoja">
+      <button class="btn-hoja peligro" id="btn-habito-borrar" hidden>Eliminar</button>
+      <button class="btn-hoja secundario" id="btn-habito-cancelar">Cancelar</button>
+      <button class="btn-hoja" id="btn-habito-guardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- hoja: detalle de una semana archivada -->
+<div id="modal-historial" class="fondo-modal">
+  <div class="hoja">
+    <div class="asa"></div>
+    <h3 id="historial-titulo"></h3>
+    <p class="sub" id="historial-sub"></p>
+    <div id="historial-cuerpo"></div>
+  </div>
+</div>
+
+<div id="aviso"></div>
+
+<script>
+"use strict";
+
+/* ================== datos semilla (plantilla, no cambia) ================== */
+const SEMILLA = {
+  "meta": {
+    "version": "1.0",
+    "titulo": "Horario semanal",
+    "categorias": {
+      "dormir":   { "label": "Dormir",            "color": "#5b6472" },
+      "aseo":     { "label": "Aseo / baño",       "color": "#2fa4a0" },
+      "comida":   { "label": "Comidas",           "color": "#e08a1e" },
+      "ingles":   { "label": "Inglés",            "color": "#3b6fe0" },
+      "tesina":   { "label": "Tesina",            "color": "#8a4fd0" },
+      "ajedrez":  { "label": "Ajedrez",           "color": "#2e9e57" },
+      "gym":      { "label": "Gym / Natación",    "color": "#e0455f" },
+      "hermano":  { "label": "Enseñar a hermano", "color": "#128aa8" },
+      "limpieza": { "label": "Limpieza",          "color": "#a8722e" },
+      "trabajo":  { "label": "Trabajo (curso)",   "color": "#22315a" },
+      "salida":   { "label": "Salida / recreación","color": "#d0417e" },
+      "organizar":{ "label": "Organizar semana",  "color": "#4a8a3a" },
+      "libre":    { "label": "Libre / descanso",  "color": "#aab3c0" }
+    }
+  },
+  "tareas_diarias_flexibles": [
+    { "id": "agua",      "label": "Tomar 5 vasos de agua", "tipo": "conteo", "meta": 5, "icono": "💧" },
+    { "id": "cama",      "label": "Tender la cama",        "tipo": "check",  "icono": "🛏️" },
+    { "id": "vitaminas", "label": "Tomar vitaminas",       "tipo": "check",  "icono": "💊" }
+  ],
+  "dias": {
+    "Lunes": { "etiqueta": "Ajedrez", "bloques": [
+      { "inicio": "6:30",  "fin": "7:00",  "actividad": "Levantarse y alistarse",          "categoria": "aseo" },
+      { "inicio": "7:00",  "fin": "7:30",  "actividad": "Desayuno",                        "categoria": "comida" },
+      { "inicio": "7:30",  "fin": "9:30",  "actividad": "Tesina",                          "categoria": "tesina" },
+      { "inicio": "9:30",  "fin": "10:00", "actividad": "Baño / aseo personal",            "categoria": "aseo" },
+      { "inicio": "10:00", "fin": "11:00", "actividad": "Inglés: gramática",               "categoria": "ingles" },
+      { "inicio": "11:00", "fin": "12:00", "actividad": "Inglés: lectura de libro",        "categoria": "ingles" },
+      { "inicio": "12:00", "fin": "13:00", "actividad": "Libre / traslado",                "categoria": "libre" },
+      { "inicio": "13:00", "fin": "13:30", "actividad": "Almuerzo",                        "categoria": "comida" },
+      { "inicio": "13:30", "fin": "14:00", "actividad": "Libre / traslado",                "categoria": "libre" },
+      { "inicio": "14:00", "fin": "16:00", "actividad": "Ajedrez",                         "categoria": "ajedrez" },
+      { "inicio": "16:00", "fin": "18:00", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "18:00", "fin": "18:30", "actividad": "Cena",                            "categoria": "comida" },
+      { "inicio": "18:30", "fin": "19:00", "actividad": "Libre / descanso",                "categoria": "libre" },
+      { "inicio": "19:00", "fin": "21:00", "actividad": "Enseñar a tu hermano",            "categoria": "hermano" },
+      { "inicio": "21:00", "fin": "22:00", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "22:00", "fin": "23:00", "actividad": "Inglés: app (Duolingo)",          "categoria": "ingles" },
+      { "inicio": "23:00", "fin": "23:30", "actividad": "Dientes + alistar para mañana",   "categoria": "aseo" },
+      { "inicio": "23:30", "fin": "0:00",  "actividad": "Relajarse",                       "categoria": "libre" },
+      { "inicio": "0:00",  "fin": "6:30",  "actividad": "Dormir",                          "categoria": "dormir" }
+    ]},
+    "Martes": { "etiqueta": "Gym · piernas", "bloques": [
+      { "inicio": "6:30",  "fin": "7:00",  "actividad": "Levantarse y alistarse",          "categoria": "aseo" },
+      { "inicio": "7:00",  "fin": "8:00",  "actividad": "Desayuno",                        "categoria": "comida" },
+      { "inicio": "8:00",  "fin": "9:00",  "actividad": "Inglés: gramática",               "categoria": "ingles" },
+      { "inicio": "9:00",  "fin": "10:00", "actividad": "Inglés: lectura de libro",        "categoria": "ingles" },
+      { "inicio": "10:00", "fin": "10:30", "actividad": "Baño / aseo personal",            "categoria": "aseo" },
+      { "inicio": "10:30", "fin": "11:30", "actividad": "Tesina",                          "categoria": "tesina" },
+      { "inicio": "11:30", "fin": "12:30", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "12:30", "fin": "13:00", "actividad": "Libre / traslado",                "categoria": "libre" },
+      { "inicio": "13:00", "fin": "14:00", "actividad": "Almuerzo",                        "categoria": "comida" },
+      { "inicio": "14:00", "fin": "17:00", "actividad": "Gym — piernas",                   "categoria": "gym" },
+      { "inicio": "17:00", "fin": "17:30", "actividad": "Ducha",                           "categoria": "aseo" },
+      { "inicio": "17:30", "fin": "18:00", "actividad": "Libre / descanso",                "categoria": "libre" },
+      { "inicio": "18:00", "fin": "19:00", "actividad": "Cena",                            "categoria": "comida" },
+      { "inicio": "19:00", "fin": "21:00", "actividad": "Enseñar a tu hermano",            "categoria": "hermano" },
+      { "inicio": "21:00", "fin": "22:00", "actividad": "Inglés: app (Duolingo)",          "categoria": "ingles" },
+      { "inicio": "22:00", "fin": "23:00", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "23:00", "fin": "23:30", "actividad": "Dientes + alistar para mañana",   "categoria": "aseo" },
+      { "inicio": "23:30", "fin": "0:00",  "actividad": "Relajarse",                       "categoria": "libre" },
+      { "inicio": "0:00",  "fin": "6:30",  "actividad": "Dormir",                          "categoria": "dormir" }
+    ]},
+    "Miércoles": { "etiqueta": "Ajedrez · limpieza", "bloques": [
+      { "inicio": "6:30",  "fin": "7:00",  "actividad": "Levantarse y alistarse",          "categoria": "aseo" },
+      { "inicio": "7:00",  "fin": "7:30",  "actividad": "Desayuno",                        "categoria": "comida" },
+      { "inicio": "7:30",  "fin": "9:30",  "actividad": "Tesina",                          "categoria": "tesina" },
+      { "inicio": "9:30",  "fin": "10:00", "actividad": "Baño / aseo personal",            "categoria": "aseo" },
+      { "inicio": "10:00", "fin": "11:00", "actividad": "Inglés: gramática",               "categoria": "ingles" },
+      { "inicio": "11:00", "fin": "12:00", "actividad": "Inglés: lectura de libro",        "categoria": "ingles" },
+      { "inicio": "12:00", "fin": "13:00", "actividad": "Libre / traslado",                "categoria": "libre" },
+      { "inicio": "13:00", "fin": "13:30", "actividad": "Almuerzo",                        "categoria": "comida" },
+      { "inicio": "13:30", "fin": "14:00", "actividad": "Libre / traslado",                "categoria": "libre" },
+      { "inicio": "14:00", "fin": "16:00", "actividad": "Ajedrez",                         "categoria": "ajedrez" },
+      { "inicio": "16:00", "fin": "17:00", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "17:00", "fin": "18:00", "actividad": "Limpieza de casa",                "categoria": "limpieza" },
+      { "inicio": "18:00", "fin": "18:30", "actividad": "Cena",                            "categoria": "comida" },
+      { "inicio": "18:30", "fin": "19:00", "actividad": "Libre / descanso",                "categoria": "libre" },
+      { "inicio": "19:00", "fin": "21:00", "actividad": "Enseñar a tu hermano",            "categoria": "hermano" },
+      { "inicio": "21:00", "fin": "22:00", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "22:00", "fin": "23:00", "actividad": "Inglés: app (Duolingo)",          "categoria": "ingles" },
+      { "inicio": "23:00", "fin": "23:30", "actividad": "Dientes + alistar para mañana",   "categoria": "aseo" },
+      { "inicio": "23:30", "fin": "0:00",  "actividad": "Relajarse",                       "categoria": "libre" },
+      { "inicio": "0:00",  "fin": "6:30",  "actividad": "Dormir",                          "categoria": "dormir" }
+    ]},
+    "Jueves": { "etiqueta": "Gym · brazos", "bloques": [
+      { "inicio": "6:30",  "fin": "7:00",  "actividad": "Levantarse y alistarse",          "categoria": "aseo" },
+      { "inicio": "7:00",  "fin": "8:00",  "actividad": "Desayuno",                        "categoria": "comida" },
+      { "inicio": "8:00",  "fin": "9:00",  "actividad": "Inglés: gramática",               "categoria": "ingles" },
+      { "inicio": "9:00",  "fin": "10:00", "actividad": "Inglés: lectura de libro",        "categoria": "ingles" },
+      { "inicio": "10:00", "fin": "10:30", "actividad": "Baño / aseo personal",            "categoria": "aseo" },
+      { "inicio": "10:30", "fin": "11:30", "actividad": "Tesina",                          "categoria": "tesina" },
+      { "inicio": "11:30", "fin": "12:30", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "12:30", "fin": "13:00", "actividad": "Libre / traslado",                "categoria": "libre" },
+      { "inicio": "13:00", "fin": "14:00", "actividad": "Almuerzo",                        "categoria": "comida" },
+      { "inicio": "14:00", "fin": "17:00", "actividad": "Gym — brazos",                    "categoria": "gym" },
+      { "inicio": "17:00", "fin": "17:30", "actividad": "Ducha",                           "categoria": "aseo" },
+      { "inicio": "17:30", "fin": "18:00", "actividad": "Libre / descanso",                "categoria": "libre" },
+      { "inicio": "18:00", "fin": "19:00", "actividad": "Cena",                            "categoria": "comida" },
+      { "inicio": "19:00", "fin": "21:00", "actividad": "Enseñar a tu hermano",            "categoria": "hermano" },
+      { "inicio": "21:00", "fin": "22:00", "actividad": "Inglés: app (Duolingo)",          "categoria": "ingles" },
+      { "inicio": "22:00", "fin": "23:00", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "23:00", "fin": "23:30", "actividad": "Dientes + alistar para mañana",   "categoria": "aseo" },
+      { "inicio": "23:30", "fin": "0:00",  "actividad": "Relajarse",                       "categoria": "libre" },
+      { "inicio": "0:00",  "fin": "6:30",  "actividad": "Dormir",                          "categoria": "dormir" }
+    ]},
+    "Viernes": { "etiqueta": "Ajedrez · limpieza", "bloques": [
+      { "inicio": "6:30",  "fin": "7:00",  "actividad": "Levantarse y alistarse",          "categoria": "aseo" },
+      { "inicio": "7:00",  "fin": "8:00",  "actividad": "Desayuno",                        "categoria": "comida" },
+      { "inicio": "8:00",  "fin": "10:00", "actividad": "Tesina",                          "categoria": "tesina" },
+      { "inicio": "10:00", "fin": "10:30", "actividad": "Baño / aseo personal",            "categoria": "aseo" },
+      { "inicio": "10:30", "fin": "11:30", "actividad": "Inglés: gramática",               "categoria": "ingles" },
+      { "inicio": "11:30", "fin": "12:30", "actividad": "Inglés: lectura de libro",        "categoria": "ingles" },
+      { "inicio": "12:30", "fin": "13:00", "actividad": "Libre / traslado",                "categoria": "libre" },
+      { "inicio": "13:00", "fin": "14:00", "actividad": "Almuerzo",                        "categoria": "comida" },
+      { "inicio": "14:00", "fin": "16:00", "actividad": "Ajedrez",                         "categoria": "ajedrez" },
+      { "inicio": "16:00", "fin": "17:00", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "17:00", "fin": "18:00", "actividad": "Limpieza de casa",                "categoria": "limpieza" },
+      { "inicio": "18:00", "fin": "19:00", "actividad": "Cena",                            "categoria": "comida" },
+      { "inicio": "19:00", "fin": "21:00", "actividad": "Enseñar a tu hermano",            "categoria": "hermano" },
+      { "inicio": "21:00", "fin": "22:00", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "22:00", "fin": "23:00", "actividad": "Inglés: app (Duolingo)",          "categoria": "ingles" },
+      { "inicio": "23:00", "fin": "23:30", "actividad": "Dientes + alistar para mañana",   "categoria": "aseo" },
+      { "inicio": "23:30", "fin": "0:00",  "actividad": "Relajarse",                       "categoria": "libre" },
+      { "inicio": "0:00",  "fin": "6:30",  "actividad": "Dormir",                          "categoria": "dormir" }
+    ]},
+    "Sábado": { "etiqueta": "Natación", "bloques": [
+      { "inicio": "6:30",  "fin": "7:00",  "actividad": "Levantarse y alistarse",          "categoria": "aseo" },
+      { "inicio": "7:00",  "fin": "8:00",  "actividad": "Desayuno",                        "categoria": "comida" },
+      { "inicio": "8:00",  "fin": "9:00",  "actividad": "Inglés: gramática",               "categoria": "ingles" },
+      { "inicio": "9:00",  "fin": "10:00", "actividad": "Inglés: lectura de libro",        "categoria": "ingles" },
+      { "inicio": "10:00", "fin": "10:30", "actividad": "Baño / aseo personal",            "categoria": "aseo" },
+      { "inicio": "10:30", "fin": "11:30", "actividad": "Tesina",                          "categoria": "tesina" },
+      { "inicio": "11:30", "fin": "12:30", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "12:30", "fin": "13:00", "actividad": "Libre / traslado",                "categoria": "libre" },
+      { "inicio": "13:00", "fin": "14:00", "actividad": "Almuerzo",                        "categoria": "comida" },
+      { "inicio": "14:00", "fin": "17:00", "actividad": "Natación",                        "categoria": "gym" },
+      { "inicio": "17:00", "fin": "17:30", "actividad": "Ducha",                           "categoria": "aseo" },
+      { "inicio": "17:30", "fin": "18:00", "actividad": "Libre / descanso",                "categoria": "libre" },
+      { "inicio": "18:00", "fin": "19:00", "actividad": "Cena",                            "categoria": "comida" },
+      { "inicio": "19:00", "fin": "21:00", "actividad": "Enseñar a tu hermano",            "categoria": "hermano" },
+      { "inicio": "21:00", "fin": "22:00", "actividad": "Inglés: app (Duolingo)",          "categoria": "ingles" },
+      { "inicio": "22:00", "fin": "23:00", "actividad": "Trabajo: curso de robótica",      "categoria": "trabajo" },
+      { "inicio": "23:00", "fin": "23:30", "actividad": "Dientes + alistar para mañana",   "categoria": "aseo" },
+      { "inicio": "23:30", "fin": "0:00",  "actividad": "Relajarse",                       "categoria": "libre" },
+      { "inicio": "0:00",  "fin": "6:30",  "actividad": "Dormir",                          "categoria": "dormir" }
+    ]},
+    "Domingo": { "etiqueta": "Recreación · organización", "bloques": [
+      { "inicio": "6:30",  "fin": "7:00",  "actividad": "Levantarse y alistarse",          "categoria": "aseo" },
+      { "inicio": "7:00",  "fin": "8:00",  "actividad": "Desayuno",                        "categoria": "comida" },
+      { "inicio": "8:00",  "fin": "9:00",  "actividad": "Inglés: gramática",               "categoria": "ingles" },
+      { "inicio": "9:00",  "fin": "10:00", "actividad": "Inglés: lectura de libro",        "categoria": "ingles" },
+      { "inicio": "10:00", "fin": "10:30", "actividad": "Baño / aseo personal",            "categoria": "aseo" },
+      { "inicio": "10:30", "fin": "11:30", "actividad": "Inglés: app (Duolingo)",          "categoria": "ingles" },
+      { "inicio": "11:30", "fin": "12:30", "actividad": "Tesina (ligero)",                 "categoria": "tesina" },
+      { "inicio": "12:30", "fin": "13:00", "actividad": "Libre / descanso",                "categoria": "libre" },
+      { "inicio": "13:00", "fin": "14:00", "actividad": "Almuerzo",                        "categoria": "comida" },
+      { "inicio": "14:00", "fin": "15:00", "actividad": "Libre / preparar salida",         "categoria": "libre" },
+      { "inicio": "15:00", "fin": "20:00", "actividad": "Salida / actividad recreativa (Arenales, paseo, museo, teatro)", "categoria": "salida" },
+      { "inicio": "20:00", "fin": "21:00", "actividad": "Cena",                            "categoria": "comida" },
+      { "inicio": "21:00", "fin": "22:00", "actividad": "Organizar próxima semana",        "categoria": "organizar" },
+      { "inicio": "22:00", "fin": "23:00", "actividad": "Libre / descanso (noche libre)",  "categoria": "libre" },
+      { "inicio": "23:00", "fin": "23:30", "actividad": "Dientes + alistar para mañana",   "categoria": "aseo" },
+      { "inicio": "23:30", "fin": "0:00",  "actividad": "Relajarse",                       "categoria": "libre" },
+      { "inicio": "0:00",  "fin": "6:30",  "actividad": "Dormir",                          "categoria": "dormir" }
+    ]}
+  }
+};
+
+const ESTADOS = {
+  rojo:         { label: "No la hice", icono: "✗",  css: "var(--e-rojo)" },
+  amarillo:     { label: "A medias",   icono: "½",  css: "var(--e-amarillo)" },
+  verde_claro:  { label: "Casi todo",  icono: "✓",  css: "var(--e-verde-claro)" },
+  verde_oscuro: { label: "Completo",   icono: "✓✓", css: "var(--e-verde-oscuro)" }
+};
+const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+const DIAS_CORTOS = { "Lunes":"LUN","Martes":"MAR","Miércoles":"MIÉ","Jueves":"JUE","Viernes":"VIE","Sábado":"SÁB","Domingo":"DOM" };
+const CLAVE = "miSemana.v1";
+
+/* ================== utilidades ================== */
+function escapar(texto) {
+  return String(texto).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function aMin(hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+// Rango en minutos del bloque. "0:00" como fin equivale a medianoche (1440);
+// el bloque "Dormir 0:00–6:30" queda como [0, 390] y cubre la madrugada de hoy.
+function rangoBloque(b) {
+  const ini = aMin(b.inicio);
+  const fin = b.fin === "0:00" ? 1440 : aMin(b.fin);
+  return [ini, fin];
+}
+// Para buscar "qué sigue": un bloque que empieza a las 0:00 arranca al final del día (1440).
+function inicioParaSigue(b) {
+  const ini = aMin(b.inicio);
+  return ini === 0 ? 1440 : ini;
+}
+function nombreDiaHoy(fecha) {
+  return ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"][fecha.getDay()];
+}
+function minutosAhora(fecha) {
+  return fecha.getHours() * 60 + fecha.getMinutes();
+}
+function fmtDuracion(min) {
+  if (min >= 60) {
+    const h = Math.floor(min / 60), m = min % 60;
+    return m ? `${h} h ${String(m).padStart(2, "0")} min` : `${h} h`;
+  }
+  return `${min} min`;
+}
+function idSemanaISO(fecha) {
+  const d = new Date(Date.UTC(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()));
+  const dia = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dia);
+  const inicioAnio = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const num = Math.ceil(((d - inicioAnio) / 86400000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(num).padStart(2, "0")}`;
+}
+function fechaLunes(fecha) {
+  const d = new Date(fecha);
+  const desfase = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - desfase);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/* ================== estado persistente ================== */
+let store;
+
+function habitosSemilla() {
+  return SEMILLA.tareas_diarias_flexibles.map(h => ({ ...h }));
+}
+function semanaNueva(habitosPrevios, pendientesPrevios, nombresPrevios) {
+  const hoy = new Date();
+  const tareas = {};
+  DIAS.forEach(d => { tareas[d] = {}; });
+  return {
+    version: 2,
+    semana_id: idSemanaISO(hoy),
+    fecha_inicio: fechaLunes(hoy),
+    estados: {},            // marcas manuales: { "Lunes-2": "verde_oscuro", ... }
+    tareas: {},             // subtareas por bloque: { "Lunes-2": [{id, texto, hecho}] }
+    habitos: habitosPrevios ? JSON.parse(JSON.stringify(habitosPrevios)) : habitosSemilla(),
+    tareas_diarias: tareas, // por día: { "Lunes": { agua: 3, cama: true, ... } }
+    bandeja: pendientesPrevios ? JSON.parse(JSON.stringify(pendientesPrevios)) : [],
+    pendientes_reprogramados: [],  // se llena con el botón "Reprogramar" del Resumen
+    nombres: nombresPrevios ? JSON.parse(JSON.stringify(nombresPrevios)) : {}  // renombres de actividades
+  };
+}
+function cargar() {
+  let datos = null;
+  try { datos = JSON.parse(localStorage.getItem(CLAVE)); } catch (e) { /* datos corruptos: se ignoran */ }
+  const idActual = idSemanaISO(new Date());
+  if (!datos || datos.semana_id !== idActual) {
+    if (datos) archivar(datos);
+    datos = semanaNueva(datos && datos.habitos, datos && datos.pendientes_reprogramados, datos && datos.nombres);
+  }
+  if (!datos.version || datos.version < 2) {
+    datos.version = 2;
+    datos.tareas = datos.tareas || {};
+    datos.habitos = datos.habitos || habitosSemilla();
+  }
+  datos.bandeja = datos.bandeja || [];
+  datos.pendientes_reprogramados = datos.pendientes_reprogramados || [];
+  datos.nombres = datos.nombres || {};
+  DIAS.forEach(d => { if (!datos.tareas_diarias[d]) datos.tareas_diarias[d] = {}; });
+  return datos;
+}
+function archivar(datos) {
+  try { localStorage.setItem(`miSemana.archivo.${datos.semana_id}`, JSON.stringify(datos)); } catch (e) {}
+}
+function guardar() {
+  try { localStorage.setItem(CLAVE, JSON.stringify(store)); } catch (e) {}
+}
+function idBloque(dia, idx) { return `${dia}-${idx}`; }
+function tareasDe(dia, idx) { return store.tareas[idBloque(dia, idx)] || []; }
+function estadoManual(dia, idx) { return store.estados[idBloque(dia, idx)] || null; }
+function fijarEstado(dia, idx, estado) {
+  if (estado === "pendiente") delete store.estados[idBloque(dia, idx)];
+  else store.estados[idBloque(dia, idx)] = estado;
+  guardar();
+}
+// Nombre visible de una actividad: el renombre del usuario o el de la plantilla
+function nombreDe(dia, idx) {
+  return store.nombres[idBloque(dia, idx)] || SEMILLA.dias[dia].bloques[idx].actividad;
+}
+function renombrarBloque(dia, idx, nuevo, todas) {
+  nuevo = nuevo.trim();
+  if (!nuevo) return 0;
+  const objetivo = nombreDe(dia, idx);
+  let n = 0;
+  const aplicar = (d, i) => {
+    // Si vuelve al nombre original de la plantilla, se borra el renombre
+    if (nuevo === SEMILLA.dias[d].bloques[i].actividad) delete store.nombres[idBloque(d, i)];
+    else store.nombres[idBloque(d, i)] = nuevo;
+    n++;
+  };
+  if (todas) {
+    DIAS.forEach(d => SEMILLA.dias[d].bloques.forEach((b, i) => {
+      if (nombreDe(d, i) === objetivo) aplicar(d, i);
+    }));
+  } else {
+    aplicar(dia, idx);
+  }
+  guardar();
+  return n;
+}
+function cuantasConNombre(nombre) {
+  let n = 0;
+  DIAS.forEach(d => SEMILLA.dias[d].bloques.forEach((b, i) => { if (nombreDe(d, i) === nombre) n++; }));
+  return n;
+}
+function valorHabito(dia, h) {
+  const v = store.tareas_diarias[dia][h.id];
+  if (h.tipo === "conteo") return typeof v === "number" ? v : 0;
+  return !!v;
+}
+
+/* ================== lógica de colores (regla del plan §5) ================== */
+function yaPaso(dia, idx, fecha) {
+  const dHoy = DIAS.indexOf(nombreDiaHoy(fecha));
+  const dBlq = DIAS.indexOf(dia);
+  if (dBlq !== dHoy) return dBlq < dHoy;
+  const [, fin] = rangoBloque(SEMILLA.dias[dia].bloques[idx]);
+  return minutosAhora(fecha) >= fin;
+}
+function estadoAuto(dia, idx, fecha) {
+  const ts = tareasDe(dia, idx);
+  if (!ts.length) return null;
+  const total = ts.length;
+  const hechas = ts.filter(t => t.hecho).length;
+  if (hechas === total) return "verde_oscuro";
+  if (hechas >= total / 2) return "verde_claro";
+  if (hechas > 0) return "amarillo";
+  return yaPaso(dia, idx, fecha) ? "rojo" : null;
+}
+// La marca manual siempre gana; si no hay, se calcula por subtareas.
+function estadoEfectivo(dia, idx, fecha) {
+  return estadoManual(dia, idx) || estadoAuto(dia, idx, fecha || new Date()) || "pendiente";
+}
+
+/* ================== lógica "qué me toca" ================== */
+function bloqueActual(fecha) {
+  const dia = nombreDiaHoy(fecha);
+  const n = minutosAhora(fecha);
+  const bloques = SEMILLA.dias[dia].bloques;
+  for (let i = 0; i < bloques.length; i++) {
+    const [ini, fin] = rangoBloque(bloques[i]);
+    if (n >= ini && n < fin) return { dia, idx: i, bloque: bloques[i], ini, fin };
+  }
+  return null;
+}
+function bloqueSiguiente(fecha) {
+  const dia = nombreDiaHoy(fecha);
+  const n = minutosAhora(fecha);
+  const bloques = SEMILLA.dias[dia].bloques;
+  let mejor = null;
+  bloques.forEach((b, i) => {
+    const ini = inicioParaSigue(b);
+    if (ini > n && (!mejor || ini < mejor.ini)) mejor = { dia, idx: i, bloque: b, ini, enMin: ini - n };
+  });
+  if (mejor) return mejor;
+  const manana = DIAS[(DIAS.indexOf(dia) + 1) % 7];
+  const b = SEMILLA.dias[manana].bloques[0];
+  return { dia: manana, idx: 0, bloque: b, ini: aMin(b.inicio), enMin: 1440 - n + aMin(b.inicio) };
+}
+
+/* ================== render: pantalla AHORA ================== */
+const $ = sel => document.querySelector(sel);
+
+function renderReloj(fecha) {
+  const h = String(fecha.getHours()).padStart(2, "0");
+  const m = String(fecha.getMinutes()).padStart(2, "0");
+  const s = String(fecha.getSeconds()).padStart(2, "0");
+  $("#reloj-grande").innerHTML = `${h}:${m}<small>:${s}</small>`;
+}
+function renderFecha(fecha) {
+  const dia = nombreDiaHoy(fecha);
+  const texto = fecha.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+  $("#fecha-hoy").innerHTML = `${texto} · <b>${SEMILLA.dias[dia].etiqueta}</b>`;
+}
+function chipCategoria(cat) {
+  const c = SEMILLA.meta.categorias[cat];
+  return `<span class="chip-cat"><i style="background:${c.color}"></i>${c.label}</span>`;
+}
+function botonesEstado(dia, idx) {
+  const efectivo = estadoEfectivo(dia, idx);
+  const botones = Object.entries(ESTADOS).map(([clave, e]) =>
+    `<button class="btn-estado ${efectivo === clave ? "elegido" : ""}" style="--col:${e.css}"
+             data-marcar="${dia}|${idx}|${efectivo === clave ? "pendiente" : clave}"
+             aria-pressed="${efectivo === clave}">
+       <span class="icono">${e.icono}</span>${e.label}
+     </button>`).join("");
+  return `<div class="fila-estados">${botones}</div>`;
+}
+function htmlSubtareas(dia, idx, conTitulo) {
+  const ts = tareasDe(dia, idx);
+  const items = ts.map(t => `
+    <label class="subtarea ${t.hecho ? "hecha" : ""}">
+      <input type="checkbox" ${t.hecho ? "checked" : ""} data-check="${dia}|${idx}|${t.id}">
+      <span>${escapar(t.texto)}</span>
+      <button type="button" class="borrar" data-borrar-tarea="${dia}|${idx}|${t.id}" aria-label="Borrar tarea">×</button>
+    </label>`).join("");
+  return `<div class="subtareas">
+    ${conTitulo ? `<div class="titulo-sub">Tareas de la actividad</div>` : ""}
+    ${items}
+    <div class="agregar-tarea">
+      <input type="text" maxlength="120" placeholder="Agregar tarea…" data-input-tarea="${dia}|${idx}">
+      <button type="button" class="btn-mini" data-agregar-tarea="${dia}|${idx}" aria-label="Agregar tarea">＋</button>
+    </div>
+  </div>`;
+}
+function renderAhora(fecha) {
+  const actual = bloqueActual(fecha);
+  const cont = $("#ahora-contenido");
+  if (!actual) {
+    cont.innerHTML = `<p style="color:var(--tinta-suave)">Sin actividad programada en este momento.</p>`;
+  } else {
+    const { dia, idx, bloque, ini, fin } = actual;
+    const n = minutosAhora(fecha);
+    const pct = Math.round(((n - ini) / (fin - ini)) * 100);
+    const color = SEMILLA.meta.categorias[bloque.categoria].color;
+    cont.innerHTML = `
+      ${chipCategoria(bloque.categoria)}
+      <div class="actividad-nombre">${escapar(nombreDe(dia, idx))}</div>
+      <div class="actividad-horas">${bloque.inicio} → ${bloque.fin === "0:00" ? "24:00" : bloque.fin}</div>
+      <div class="barra-tiempo"><div style="width:${pct}%;background:${color}"></div></div>
+      <div class="tiempo-restante"><span>quedan ${fmtDuracion(fin - n)}</span><span>${pct}%</span></div>
+      ${botonesEstado(dia, idx)}
+      ${htmlSubtareas(dia, idx, true)}`;
+  }
+  const sig = bloqueSiguiente(fecha);
+  $("#tarjeta-sigue").innerHTML = `
+    <span class="hora-sigue">${sig.bloque.inicio}</span>
+    <div class="cuerpo">
+      <div class="rotulo" style="margin-bottom:2px">Sigue</div>
+      <div class="nombre">${escapar(nombreDe(sig.dia, sig.idx))}</div>
+      <div class="en">en ${fmtDuracion(sig.enMin)}${sig.dia !== nombreDiaHoy(fecha) ? ` · ${sig.dia.toLowerCase()}` : ""}</div>
+    </div>
+    <span class="chip-cat" style="margin:0"><i style="background:${SEMILLA.meta.categorias[sig.bloque.categoria].color}"></i>${SEMILLA.meta.categorias[sig.bloque.categoria].label}</span>`;
+}
+
+/* ================== render: hábitos diarios ================== */
+function renderHabitos(fecha) {
+  const dia = nombreDiaHoy(fecha);
+  $("#lista-habitos").innerHTML = store.habitos.map(h => {
+    const icono = h.icono ? escapar(h.icono) + " " : "";
+    if (h.tipo === "conteo") {
+      const v = valorHabito(dia, h);
+      const cumplido = v >= h.meta;
+      const segmentos = h.meta <= 8
+        ? `<span class="vasos" role="button" data-agua="${h.id}|+1" aria-label="Sumar uno">` +
+          Array.from({ length: h.meta }, (_, i) => `<span class="vaso" style="--lleno:${i < v ? "100%" : "0%"}"></span>`).join("") +
+          `</span>`
+        : "";
+      return `<div class="habito ${cumplido ? "cumplido" : ""}">
+        <div class="etiqueta">${icono}${escapar(h.label)}${cumplido ? "<small>¡Meta cumplida!</small>" : ""}</div>
+        <button class="btn-mini" data-agua="${h.id}|-1" aria-label="Restar uno">−</button>
+        ${segmentos}
+        <span class="agua-num">${v}/${h.meta}</span>
+        <button class="btn-mini" data-agua="${h.id}|+1" aria-label="Sumar uno">＋</button>
+      </div>`;
+    }
+    const hecho = valorHabito(dia, h);
+    return `<div class="habito ${hecho ? "cumplido" : ""}">
+      <div class="etiqueta">${icono}${escapar(h.label)}</div>
+      <button class="btn-check ${hecho ? "hecho" : ""}" data-habito="${h.id}" aria-pressed="${hecho}">✓</button>
+    </div>`;
+  }).join("") || `<p style="color:var(--tinta-tenue);font-size:.85rem">Sin hábitos. Agrégalos en Ajustes.</p>`;
+}
+
+/* ================== render: pantalla SEMANA ================== */
+let diaSeleccionado = nombreDiaHoy(new Date());
+let vistaSemanaCompleta = false;
+
+function renderChipsDias() {
+  const hoy = nombreDiaHoy(new Date());
+  $("#chips-dias").innerHTML = DIAS.map(d =>
+    `<button class="chip-dia ${d === diaSeleccionado ? "sel" : ""} ${d === hoy ? "hoy" : ""}" data-dia="${d}">
+       ${DIAS_CORTOS[d].charAt(0)}<small>${DIAS_CORTOS[d]}</small>
+     </button>`).join("");
+}
+// Fila de actividad (se usa igual en la vista de día y en la lista de la semana)
+function filaBloque(dia, i, fecha, actualIdx) {
+  const b = SEMILLA.dias[dia].bloques[i];
+  const est = estadoEfectivo(dia, i, fecha);
+  const info = ESTADOS[est];
+  const cat = SEMILLA.meta.categorias[b.categoria];
+  const esActual = actualIdx === i;
+  const ts = tareasDe(dia, i);
+  const resumenTareas = ts.length ? ` · ✓ ${ts.filter(t => t.hecho).length}/${ts.length} tareas` : "";
+  return `
+    <button class="bloque ${est === "pendiente" ? "pend" : ""} ${esActual ? "ahora-mismo" : ""}"
+            data-abrir="${dia}|${i}"
+            style="--col-cat:${cat.color};--col-estado:${info ? info.css : "transparent"}">
+      <span class="hora">${b.inicio}<br>${b.fin === "0:00" ? "24:00" : b.fin}</span>
+      <span class="lomo"></span>
+      <span class="nombre">${escapar(nombreDe(dia, i))}<small>${cat.label}${esActual ? " · en curso" : ""}${resumenTareas}</small></span>
+      <span class="sello-estado">${info ? info.icono : "·"}</span>
+    </button>`;
+}
+function renderDia() {
+  const fecha = new Date();
+  const esHoy = diaSeleccionado === nombreDiaHoy(fecha);
+  const actual = esHoy ? bloqueActual(fecha) : null;
+  const actualIdx = actual ? actual.idx : -1;
+  $("#titulo-dia").textContent = diaSeleccionado + (esHoy ? " · hoy" : "");
+  $("#etiqueta-dia").textContent = SEMILLA.dias[diaSeleccionado].etiqueta;
+  $("#lista-bloques").innerHTML = SEMILLA.dias[diaSeleccionado].bloques
+    .map((b, i) => filaBloque(diaSeleccionado, i, fecha, actualIdx)).join("");
+}
+function renderSemanaCompleta() {
+  const fecha = new Date();
+  const hoy = nombreDiaHoy(fecha);
+  const actual = bloqueActual(fecha);
+  $("#lista-semana").innerHTML = DIAS.map(d => {
+    const actualIdx = d === hoy && actual ? actual.idx : -1;
+    const filas = SEMILLA.dias[d].bloques.map((b, i) => filaBloque(d, i, fecha, actualIdx)).join("");
+    return `
+      <button class="cab-lista" data-dia-completo="${d}">
+        ${d}<span class="eti">${SEMILLA.dias[d].etiqueta}</span>
+        ${d === hoy ? `<span class="hoy-chip">HOY</span>` : ""}
+      </button>${filas}`;
+  }).join("");
+}
+function renderSemana() {
+  $("#btn-vista-dia").classList.toggle("sel", !vistaSemanaCompleta);
+  $("#btn-vista-semana").classList.toggle("sel", vistaSemanaCompleta);
+  $("#vista-dia").hidden = vistaSemanaCompleta;
+  $("#vista-semana").hidden = !vistaSemanaCompleta;
+  if (vistaSemanaCompleta) renderSemanaCompleta();
+  else { renderChipsDias(); renderDia(); }
+}
+
+/* ================== modal de actividad (subtareas + estado) ================== */
+let modalRef = null; // {dia, idx}
+
+let modalRenombrando = false;
+
+function abrirModal(dia, idx) {
+  modalRef = { dia, idx };
+  modalRenombrando = false;
+  const b = SEMILLA.dias[dia].bloques[idx];
+  $("#modal-sub").textContent = `${dia} · ${b.inicio} → ${b.fin === "0:00" ? "24:00" : b.fin}`;
+  renderModal();
+  $("#modal").classList.add("abierto");
+}
+function renderModal() {
+  if (!modalRef) return;
+  const { dia, idx } = modalRef;
+  $("#modal-titulo").textContent = nombreDe(dia, idx);
+  const manual = estadoManual(dia, idx);
+  const hayTareas = tareasDe(dia, idx).length > 0;
+  const repetidas = cuantasConNombre(nombreDe(dia, idx));
+  const renombre = modalRenombrando
+    ? `<div class="renombrar">
+         <div class="campo">
+           <label for="campo-renombrar">Nuevo nombre</label>
+           <input id="campo-renombrar" maxlength="80" value="${escapar(nombreDe(dia, idx))}">
+         </div>
+         <p class="nota-ren">Hay ${repetidas} ${repetidas === 1 ? "actividad" : "actividades"} con este nombre en la semana.</p>
+         <div class="acciones-hoja">
+           <button class="btn-hoja secundario" data-ren-cancelar>Cancelar</button>
+           <button class="btn-hoja" data-ren-uno>Solo esta</button>
+           ${repetidas > 1 ? `<button class="btn-hoja" data-ren-todas>Todas (${repetidas})</button>` : ""}
+         </div>
+       </div>`
+    : `<button class="btn-renombrar" data-renombrar>✎ Renombrar actividad</button>`;
+  const opciones = Object.entries(ESTADOS).map(([clave, e]) =>
+    `<button class="opcion-estado ${manual === clave ? "elegido" : ""}" style="--col:${e.css}" data-elegir="${clave}">
+       <span class="icono">${e.icono}</span>${e.label}
+     </button>`).join("") +
+    `<button class="opcion-estado quitar" data-elegir="pendiente">
+       <span class="icono">·</span>${hayTareas ? "Automático (según las tareas)" : "Quitar marca (pendiente)"}
+     </button>`;
+  $("#modal-cuerpo").innerHTML = renombre + htmlSubtareas(dia, idx, true) +
+    `<div class="subtareas"><div class="titulo-sub">Estado del bloque</div>${opciones}</div>`;
+}
+function cerrarModal() {
+  $("#modal").classList.remove("abierto");
+  modalRef = null;
+}
+
+/* ================== modal de hábito ================== */
+let habitoRef = null; // id del hábito en edición, o null si es nuevo
+
+function renderHabitosCfg() {
+  $("#lista-habitos-cfg").innerHTML = store.habitos.map(h =>
+    `<button class="fila-habito-cfg" data-editar-habito="${h.id}">
+       <span>${h.icono ? escapar(h.icono) : "•"}</span>
+       <span class="detalle">${escapar(h.label)}
+         <small>${h.tipo === "conteo" ? `Contador · meta ${h.meta}` : "Check diario"}</small>
+       </span>
+       <span class="lapiz">✎</span>
+     </button>`).join("") ||
+    `<p style="color:var(--tinta-tenue);font-size:.85rem">No tienes hábitos todavía.</p>`;
+}
+function abrirModalHabito(id) {
+  habitoRef = id || null;
+  const h = id ? store.habitos.find(x => x.id === id) : null;
+  $("#habito-titulo").textContent = h ? "Editar hábito" : "Nuevo hábito";
+  $("#habito-sub").textContent = h ? h.label : "Se marca cada día, a cualquier hora";
+  $("#campo-icono").value = h ? (h.icono || "") : "";
+  $("#campo-label").value = h ? h.label : "";
+  $("#campo-tipo").value = h ? h.tipo : "check";
+  $("#campo-meta").value = h && h.meta ? h.meta : 5;
+  $("#campo-meta-caja").style.visibility = ($("#campo-tipo").value === "conteo") ? "visible" : "hidden";
+  $("#btn-habito-borrar").hidden = !h;
+  $("#modal-habito").classList.add("abierto");
+}
+function cerrarModalHabito() {
+  $("#modal-habito").classList.remove("abierto");
+  habitoRef = null;
+}
+function guardarHabito() {
+  const label = $("#campo-label").value.trim();
+  if (!label) { avisar("Ponle un nombre al hábito"); return; }
+  const tipo = $("#campo-tipo").value;
+  const meta = Math.max(1, Math.min(99, Number($("#campo-meta").value) || 5));
+  const icono = $("#campo-icono").value.trim();
+  if (habitoRef) {
+    const h = store.habitos.find(x => x.id === habitoRef);
+    const cambioTipo = h.tipo !== tipo;
+    h.label = label; h.tipo = tipo; h.icono = icono;
+    if (tipo === "conteo") h.meta = meta; else delete h.meta;
+    if (cambioTipo) DIAS.forEach(d => { delete store.tareas_diarias[d][h.id]; });
+  } else {
+    const id = "h" + Date.now();
+    const nuevo = { id, label, tipo, icono };
+    if (tipo === "conteo") nuevo.meta = meta;
+    store.habitos.push(nuevo);
+  }
+  guardar();
+  cerrarModalHabito();
+  renderHabitos(new Date());
+  renderHabitosCfg();
+  avisar("Hábito guardado");
+}
+function borrarHabito() {
+  const h = store.habitos.find(x => x.id === habitoRef);
+  if (!h || !confirm(`¿Eliminar el hábito "${h.label}"?`)) return;
+  store.habitos = store.habitos.filter(x => x.id !== habitoRef);
+  DIAS.forEach(d => { delete store.tareas_diarias[d][h.id]; });
+  guardar();
+  cerrarModalHabito();
+  renderHabitos(new Date());
+  renderHabitosCfg();
+  avisar("Hábito eliminado");
+}
+
+/* ================== resumen semanal (plan §7) ================== */
+// "No hechas" incluye rojo explícito y pendientes con hora pasada, salvo
+// los bloques rutinarios de dormir y libre (solo cuentan si se marcan rojo a mano).
+const CATS_RUTINA = ["dormir", "libre"];
+
+function resumenSemana(fecha) {
+  fecha = fecha || new Date();
+  const porCategoria = {};
+  const rojas = [], medias = [], subPendientes = [];
+  DIAS.forEach(d => SEMILLA.dias[d].bloques.forEach((b, i) => {
+    const est = estadoEfectivo(d, i, fecha);
+    if (!CATS_RUTINA.includes(b.categoria)) {
+      const c = (porCategoria[b.categoria] ||= { total: 0, verdes: 0 });
+      c.total++;
+      if (est === "verde_oscuro") c.verdes++;
+    }
+    const noHecha = est === "rojo" ||
+      (est === "pendiente" && !CATS_RUTINA.includes(b.categoria) && yaPaso(d, i, fecha));
+    if (noHecha) rojas.push({ dia: d, idx: i, bloque: b });
+    else if (est === "amarillo" || est === "verde_claro") medias.push({ dia: d, idx: i, bloque: b, est });
+    tareasDe(d, i).filter(t => !t.hecho).forEach(t =>
+      subPendientes.push({ dia: d, idx: i, bloque: b, texto: t.texto }));
+  }));
+  const habitos = store.habitos.map(h => ({
+    h,
+    porDia: DIAS.map(d => h.tipo === "conteo" ? valorHabito(d, h) >= h.meta : valorHabito(d, h)),
+  })).map(x => ({ ...x, cumplidos: x.porDia.filter(Boolean).length }));
+  return { porCategoria, rojas, medias, subPendientes, habitos };
+}
+function renderResumen() {
+  const r = resumenSemana();
+  const cats = Object.entries(r.porCategoria).map(([cat, v]) => {
+    const c = SEMILLA.meta.categorias[cat];
+    const pct = Math.round((v.verdes / v.total) * 100);
+    return `<div class="fila-cat">
+      <span class="nombre-cat"><i style="background:${c.color}"></i><span>${c.label}</span></span>
+      <span class="pista"><div style="width:${pct}%;background:${c.color}"></div></span>
+      <span class="num">${v.verdes}/${v.total}</span>
+    </div>`;
+  }).join("");
+  const rojas = r.rojas.length ? r.rojas.map(x =>
+    `<button class="item-res" data-abrir="${x.dia}|${x.idx}">
+       <span>❌</span><span class="texto-res">${escapar(nombreDe(x.dia, x.idx))}</span>
+       <span class="cuando">${DIAS_CORTOS[x.dia]} ${x.bloque.inicio}</span>
+     </button>`).join("") : `<p class="vacio-res">Nada en rojo por ahora 🎉</p>`;
+  const medias = r.medias.length ? r.medias.map(x =>
+    `<button class="item-res" data-abrir="${x.dia}|${x.idx}">
+       <span>${x.est === "amarillo" ? "🟡" : "🟢"}</span><span class="texto-res">${escapar(nombreDe(x.dia, x.idx))}</span>
+       <span class="cuando">${DIAS_CORTOS[x.dia]} ${x.bloque.inicio}</span>
+     </button>`).join("") : `<p class="vacio-res">Nada a medias.</p>`;
+  const subs = r.subPendientes.length ? r.subPendientes.map(x =>
+    `<button class="item-res" data-abrir="${x.dia}|${x.idx}">
+       <span>·</span><span class="texto-res">${escapar(x.texto)} <span style="color:var(--tinta-tenue)">— ${escapar(nombreDe(x.dia, x.idx))}</span></span>
+       <span class="cuando">${DIAS_CORTOS[x.dia]}</span>
+     </button>`).join("") : `<p class="vacio-res">Sin tareas pendientes.</p>`;
+  const habitos = r.habitos.length ? r.habitos.map(x =>
+    `<div class="habito-res">
+       <span class="etiqueta">${x.h.icono ? escapar(x.h.icono) + " " : ""}${escapar(x.h.label)}</span>
+       <span class="puntos-dias">${x.porDia.map(si => `<i class="${si ? "si" : ""}"></i>`).join("")}</span>
+       <span class="num">${x.cumplidos}/7</span>
+     </div>`).join("") : `<p class="vacio-res">Sin hábitos configurados.</p>`;
+  const totalPend = r.rojas.length + r.subPendientes.length;
+  const guardados = store.pendientes_reprogramados.length;
+  $("#contenido-resumen").innerHTML = `
+    <div class="tarjeta" style="margin-top:14px">
+      <div class="rotulo">Avance por categoría</div>${cats || `<p class="vacio-res">Sin datos.</p>`}
+      <p style="color:var(--tinta-tenue);font-size:.72rem;margin-top:8px">La barra cuenta los bloques en verde oscuro (completos). Dormir y libre no se cuentan.</p>
+    </div>
+    <div class="tarjeta"><div class="rotulo">No hechas</div>${rojas}</div>
+    <div class="tarjeta"><div class="rotulo">A medias</div>${medias}</div>
+    <div class="tarjeta"><div class="rotulo">Tareas sin terminar</div>${subs}</div>
+    <div class="tarjeta"><div class="rotulo">Hábitos de la semana</div>${habitos}</div>
+    <div class="tarjeta">
+      <div class="rotulo">Próxima semana</div>
+      <button class="btn-grande" data-reprogramar style="margin-bottom:0">
+        <span class="ic">📤</span>
+        <span>Reprogramar pendientes<small>Guarda lo rojo y las tareas sin terminar (${totalPend}) para la próxima semana</small></span>
+      </button>
+      ${guardados ? `<p style="color:var(--acento);font-size:.8rem;margin-top:10px">✓ ${guardados} pendientes esperando la próxima semana. Aparecerán en "Ahora" al estrenarla.</p>` : ""}
+    </div>
+    <div class="tarjeta"><div class="rotulo">Historial de semanas</div>${htmlHistorial()}</div>`;
+}
+function reprogramarPendientes() {
+  const r = resumenSemana();
+  let n = 0;
+  const items = [];
+  r.rojas.forEach(x => items.push({
+    id: `p${Date.now()}-${n++}`,
+    texto: `${nombreDe(x.dia, x.idx)} (${DIAS_CORTOS[x.dia]} ${x.bloque.inicio})`,
+    hecho: false
+  }));
+  r.subPendientes.forEach(x => items.push({
+    id: `p${Date.now()}-${n++}`,
+    texto: `${x.texto} — ${nombreDe(x.dia, x.idx)}`,
+    hecho: false
+  }));
+  store.pendientes_reprogramados = items;
+  guardar();
+  avisar(items.length ? `${items.length} pendientes pasarán a la próxima semana` : "No hay pendientes que reprogramar");
+}
+function renderBandeja() {
+  const items = store.bandeja;
+  $("#tarjeta-bandeja").hidden = !items.length;
+  if (!items.length) return;
+  $("#lista-bandeja").innerHTML = items.map(it =>
+    `<label class="subtarea ${it.hecho ? "hecha" : ""}">
+       <input type="checkbox" ${it.hecho ? "checked" : ""} data-bandeja-check="${it.id}">
+       <span>${escapar(it.texto)}</span>
+       <button type="button" class="borrar" data-bandeja-borrar="${it.id}" aria-label="Quitar pendiente">×</button>
+     </label>`).join("");
+}
+
+/* ================== historial de semanas archivadas ================== */
+function listarArchivadas() {
+  const semanas = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith("miSemana.archivo.")) {
+      try {
+        const d = JSON.parse(localStorage.getItem(k));
+        if (d && d.semana_id && d.semana_id !== store.semana_id) semanas.push(d);
+      } catch (e) {}
+    }
+  }
+  return semanas.sort((a, b) => b.semana_id.localeCompare(a.semana_id));
+}
+// Estado de un bloque en una semana ya terminada: manual, o por sus tareas
+// (sin checks y con la semana acabada cuenta como rojo).
+function estadoArchivado(datos, dia, idx) {
+  const manual = datos.estados && datos.estados[idBloque(dia, idx)];
+  if (manual) return manual;
+  const ts = (datos.tareas && datos.tareas[idBloque(dia, idx)]) || [];
+  if (ts.length) {
+    const total = ts.length, hechas = ts.filter(t => t.hecho).length;
+    if (hechas === total) return "verde_oscuro";
+    if (hechas >= total / 2) return "verde_claro";
+    if (hechas > 0) return "amarillo";
+    return "rojo";
+  }
+  return "pendiente";
+}
+function estadisticaSemana(datos) {
+  const porCategoria = {};
+  let verdes = 0, total = 0;
+  DIAS.forEach(d => SEMILLA.dias[d].bloques.forEach((b, i) => {
+    if (CATS_RUTINA.includes(b.categoria)) return;
+    const est = estadoArchivado(datos, d, i);
+    const c = (porCategoria[b.categoria] ||= { verdes: 0, total: 0 });
+    c.total++; total++;
+    if (est === "verde_oscuro") { c.verdes++; verdes++; }
+  }));
+  const habitos = (datos.habitos || []).map(h => {
+    const cumplidos = DIAS.filter(d => {
+      const v = datos.tareas_diarias && datos.tareas_diarias[d] ? datos.tareas_diarias[d][h.id] : undefined;
+      return h.tipo === "conteo" ? (typeof v === "number" && v >= h.meta) : !!v;
+    }).length;
+    return { h, cumplidos };
+  });
+  return { verdes, total, pct: total ? Math.round((verdes / total) * 100) : 0, porCategoria, habitos };
+}
+// Rachas: semanas archivadas consecutivas (desde la más reciente) que cumplen.
+// Categoría: al menos la mitad de sus bloques en verde oscuro. Hábito: 5+ días.
+function rachas(archivadas) {
+  const res = [];
+  const stats = archivadas.map(estadisticaSemana);
+  Object.entries(SEMILLA.meta.categorias).forEach(([cat, c]) => {
+    if (CATS_RUTINA.includes(cat)) return;
+    let n = 0;
+    for (const s of stats) {
+      const v = s.porCategoria[cat];
+      if (v && v.total && v.verdes >= v.total / 2) n++; else break;
+    }
+    if (n >= 1) res.push({ label: c.label, n });
+  });
+  if (archivadas.length) {
+    (archivadas[0].habitos || []).forEach(h => {
+      let n = 0;
+      for (const s of stats) {
+        const x = s.habitos.find(y => y.h.id === h.id);
+        if (x && x.cumplidos >= 5) n++; else break;
+      }
+      if (n >= 1) res.push({ label: (h.icono ? h.icono + " " : "") + h.label, n });
+    });
+  }
+  return res.sort((a, b) => b.n - a.n);
+}
+function htmlHistorial() {
+  const archivadas = listarArchivadas();
+  if (!archivadas.length) {
+    return `<p class="vacio-res">Aún no hay semanas archivadas. Se guardan solas al pasar a una semana nueva.</p>`;
+  }
+  const filas = archivadas.map(d => {
+    const s = estadisticaSemana(d);
+    return `<button class="item-res" data-ver-semana="${d.semana_id}">
+      <span>📅</span>
+      <span class="texto-res">${d.semana_id}<span style="color:var(--tinta-tenue)"> · desde ${d.fecha_inicio}</span></span>
+      <span class="cuando">${s.verdes}/${s.total} · ${s.pct}%</span>
+    </button>`;
+  }).join("");
+  const chips = rachas(archivadas).map(r =>
+    `<span class="racha-chip">🔥 ${escapar(r.label)}: ${r.n} ${r.n === 1 ? "semana" : "semanas"}</span>`).join("");
+  return filas + (chips
+    ? `<div class="rotulo" style="margin:14px 0 8px">Rachas</div><div class="rachas">${chips}</div>`
+    : "");
+}
+function abrirHistorial(id) {
+  const datos = listarArchivadas().find(d => d.semana_id === id);
+  if (!datos) return;
+  const s = estadisticaSemana(datos);
+  $("#historial-titulo").textContent = `Semana ${datos.semana_id}`;
+  $("#historial-sub").textContent = `desde ${datos.fecha_inicio} · ${s.verdes}/${s.total} completas (${s.pct}%)`;
+  const cats = Object.entries(s.porCategoria).map(([cat, v]) => {
+    const c = SEMILLA.meta.categorias[cat];
+    const pct = v.total ? Math.round((v.verdes / v.total) * 100) : 0;
+    return `<div class="fila-cat">
+      <span class="nombre-cat"><i style="background:${c.color}"></i><span>${c.label}</span></span>
+      <span class="pista"><div style="width:${pct}%;background:${c.color}"></div></span>
+      <span class="num">${v.verdes}/${v.total}</span>
+    </div>`;
+  }).join("");
+  const habitos = s.habitos.length ? s.habitos.map(x =>
+    `<div class="habito-res">
+       <span class="etiqueta">${x.h.icono ? escapar(x.h.icono) + " " : ""}${escapar(x.h.label)}</span>
+       <span class="num">${x.cumplidos}/7</span>
+     </div>`).join("") : `<p class="vacio-res">Sin hábitos esa semana.</p>`;
+  $("#historial-cuerpo").innerHTML = `
+    <div class="rotulo" style="margin-top:4px">Por categoría</div>${cats || `<p class="vacio-res">Sin datos.</p>`}
+    <div class="rotulo" style="margin-top:14px">Hábitos</div>${habitos}
+    <button class="btn-hoja peligro" style="width:100%;margin-top:16px" data-borrar-archivo="${datos.semana_id}">Eliminar esta semana del historial</button>`;
+  $("#modal-historial").classList.add("abierto");
+}
+function borrarArchivo(id) {
+  try { localStorage.removeItem(`miSemana.archivo.${id}`); } catch (e) {}
+  $("#modal-historial").classList.remove("abierto");
+}
+
+/* ================== exportar ================== */
+function datosExportacion() {
+  const fecha = new Date();
+  const dias = {};
+  DIAS.forEach(d => {
+    dias[d] = {
+      etiqueta: SEMILLA.dias[d].etiqueta,
+      bloques: SEMILLA.dias[d].bloques.map((b, i) => ({
+        id: idBloque(d, i),
+        inicio: b.inicio, fin: b.fin,
+        actividad: nombreDe(d, i), actividad_original: b.actividad, categoria: b.categoria,
+        estado: estadoEfectivo(d, i, fecha),
+        estado_manual: estadoManual(d, i),
+        tareas: tareasDe(d, i)
+      }))
+    };
+  });
+  return {
+    app: "Mi Semana",
+    plantilla_version: SEMILLA.meta.version,
+    semana_id: store.semana_id,
+    fecha_inicio: store.fecha_inicio,
+    exportado: new Date().toISOString(),
+    dias,
+    habitos: store.habitos,
+    tareas_diarias: store.tareas_diarias,
+    bandeja: store.bandeja,
+    pendientes_reprogramados: store.pendientes_reprogramados
+  };
+}
+// Texto plano para compartir por WhatsApp (formato del plan §10)
+function textoWhatsApp() {
+  const fecha = new Date();
+  const EMOJIS = { rojo: "❌", amarillo: "🟡", verde_claro: "🟢", verde_oscuro: "✅" };
+  const lineas = [`*Mi Semana — resumen ${store.semana_id}*`, ""];
+  let rojos = 0;
+  DIAS.forEach(d => {
+    const marcados = [];
+    SEMILLA.dias[d].bloques.forEach((b, i) => {
+      const est = estadoEfectivo(d, i, fecha);
+      if (est === "pendiente") return;
+      if (est === "rojo") rojos++;
+      const ts = tareasDe(d, i);
+      const detalle = ts.length ? ` (${ts.filter(t => t.hecho).length}/${ts.length})` : "";
+      marcados.push(`${EMOJIS[est]} ${nombreDe(d, i)} ${b.inicio} — ${ESTADOS[est].label.toLowerCase()}${detalle}`);
+    });
+    if (marcados.length) lineas.push(`*${d}* (${SEMILLA.dias[d].etiqueta})`, ...marcados, "");
+  });
+  if (lineas.length === 2) lineas.push("Sin actividades marcadas todavía.", "");
+  if (store.habitos.length) {
+    const habitos = store.habitos.map(h => {
+      const cumplidos = DIAS.filter(d => h.tipo === "conteo" ? valorHabito(d, h) >= h.meta : valorHabito(d, h)).length;
+      return `${h.icono || "•"} ${h.label}: ${cumplidos}/7`;
+    }).join(" · ");
+    lineas.push(`Hábitos: ${habitos}`);
+  }
+  lineas.push(`Actividades no hechas (❌): ${rojos}`);
+  if (store.pendientes_reprogramados.length) {
+    lineas.push(`Pendientes para la próxima semana: ${store.pendientes_reprogramados.length}`);
+  }
+  return lineas.join("\n");
+}
+async function copiarTexto(texto, mensaje) {
+  try {
+    await navigator.clipboard.writeText(texto);
+  } catch (e) {
+    // Respaldo para contextos sin permiso de portapapeles (p. ej. file://)
+    const ta = document.createElement("textarea");
+    ta.value = texto;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  avisar(mensaje);
+}
+function avisar(texto) {
+  const el = $("#aviso");
+  el.textContent = texto;
+  el.classList.add("ver");
+  clearTimeout(avisar._t);
+  avisar._t = setTimeout(() => el.classList.remove("ver"), 2200);
+}
+
+/* ================== navegación y eventos ================== */
+function irA(nombre) {
+  document.querySelectorAll(".pantalla").forEach(p => p.classList.remove("activa"));
+  $(`#pantalla-${nombre}`).classList.add("activa");
+  document.querySelectorAll(".btn-nav").forEach(b => b.classList.toggle("activa", b.dataset.ir === nombre));
+  if (nombre === "semana") renderSemana();
+  if (nombre === "resumen") renderResumen();
+  if (nombre === "ajustes") renderHabitosCfg();
+  window.scrollTo({ top: 0 });
+}
+function refrescarTodo() {
+  const fecha = new Date();
+  renderReloj(fecha);
+  renderFecha(fecha);
+  renderAhora(fecha);
+  renderHabitos(fecha);
+  renderBandeja();
+  if ($("#pantalla-semana").classList.contains("activa")) renderSemana();
+  if ($("#pantalla-resumen").classList.contains("activa")) renderResumen();
+  if ($("#pantalla-ajustes").classList.contains("activa")) renderHabitosCfg();
+  renderModal();
+}
+function agregarTarea(dia, idx, texto) {
+  texto = texto.trim();
+  if (!texto) return;
+  const clave = idBloque(dia, idx);
+  if (!store.tareas[clave]) store.tareas[clave] = [];
+  store.tareas[clave].push({ id: "t" + Date.now(), texto, hecho: false });
+  guardar();
+  refrescarTodo();
+}
+
+document.addEventListener("click", ev => {
+  const objetivo = ev.target;
+  if (objetivo === $("#modal")) { cerrarModal(); return; }
+  if (objetivo === $("#modal-habito")) { cerrarModalHabito(); return; }
+  if (objetivo === $("#modal-historial")) { $("#modal-historial").classList.remove("abierto"); return; }
+
+  const el = objetivo.closest(
+    "[data-ir],[data-marcar],[data-dia],[data-dia-completo],[data-abrir],[data-elegir]," +
+    "[data-agua],[data-habito],[data-check],[data-borrar-tarea],[data-agregar-tarea],[data-editar-habito]," +
+    "[data-reprogramar],[data-bandeja-check],[data-bandeja-borrar]," +
+    "[data-renombrar],[data-ren-cancelar],[data-ren-uno],[data-ren-todas]," +
+    "[data-ver-semana],[data-borrar-archivo]"
+  );
+  if (!el) return;
+
+  if (el.dataset.ir) return irA(el.dataset.ir);
+
+  if (el.dataset.marcar) {
+    const [dia, idx, estado] = el.dataset.marcar.split("|");
+    fijarEstado(dia, Number(idx), estado);
+    refrescarTodo();
+    return;
+  }
+  if (el.dataset.dia) {
+    diaSeleccionado = el.dataset.dia;
+    renderSemana();
+    return;
+  }
+  if (el.dataset.diaCompleto) {
+    diaSeleccionado = el.dataset.diaCompleto;
+    vistaSemanaCompleta = false;
+    renderSemana();
+    return;
+  }
+  if (el.dataset.abrir) {
+    const [dia, idx] = el.dataset.abrir.split("|");
+    abrirModal(dia, Number(idx));
+    return;
+  }
+  if (el.dataset.elegir) {
+    fijarEstado(modalRef.dia, modalRef.idx, el.dataset.elegir);
+    cerrarModal();
+    refrescarTodo();
+    return;
+  }
+  if (el.dataset.check !== undefined && el.dataset.check) {
+    const [dia, idx, tid] = el.dataset.check.split("|");
+    const t = tareasDe(dia, Number(idx)).find(x => x.id === tid);
+    if (t) { t.hecho = el.checked; guardar(); refrescarTodo(); }
+    return;
+  }
+  if (el.dataset.borrarTarea) {
+    const [dia, idx, tid] = el.dataset.borrarTarea.split("|");
+    const clave = idBloque(dia, Number(idx));
+    store.tareas[clave] = tareasDe(dia, Number(idx)).filter(x => x.id !== tid);
+    if (!store.tareas[clave].length) delete store.tareas[clave];
+    guardar();
+    refrescarTodo();
+    return;
+  }
+  if (el.dataset.agregarTarea) {
+    const [dia, idx] = el.dataset.agregarTarea.split("|");
+    const input = el.parentElement.querySelector("input[data-input-tarea]");
+    agregarTarea(dia, Number(idx), input ? input.value : "");
+    return;
+  }
+  if (el.dataset.agua) {
+    const [id, delta] = el.dataset.agua.split("|");
+    const h = store.habitos.find(x => x.id === id);
+    if (!h) return;
+    const dia = nombreDiaHoy(new Date());
+    const v = valorHabito(dia, h);
+    const nuevo = Math.max(0, Math.min(h.meta, v + Number(delta)));
+    store.tareas_diarias[dia][id] = nuevo;
+    guardar();
+    renderHabitos(new Date());
+    if (nuevo === h.meta && v !== nuevo) avisar(`${h.icono || "✓"} ¡Meta cumplida: ${h.label}!`);
+    return;
+  }
+  if (el.dataset.habito) {
+    const dia = nombreDiaHoy(new Date());
+    store.tareas_diarias[dia][el.dataset.habito] = !store.tareas_diarias[dia][el.dataset.habito];
+    guardar();
+    renderHabitos(new Date());
+    return;
+  }
+  if (el.dataset.editarHabito !== undefined) {
+    abrirModalHabito(el.dataset.editarHabito || null);
+    return;
+  }
+  if (el.dataset.renombrar !== undefined) {
+    modalRenombrando = true;
+    renderModal();
+    const campo = $("#campo-renombrar");
+    if (campo && campo.focus) campo.focus();
+    return;
+  }
+  if (el.dataset.renCancelar !== undefined) {
+    modalRenombrando = false;
+    renderModal();
+    return;
+  }
+  if (el.dataset.renUno !== undefined || el.dataset.renTodas !== undefined) {
+    const todas = el.dataset.renTodas !== undefined;
+    const n = renombrarBloque(modalRef.dia, modalRef.idx, $("#campo-renombrar").value, todas);
+    if (n) {
+      modalRenombrando = false;
+      refrescarTodo();
+      avisar(n === 1 ? "Actividad renombrada" : `${n} actividades renombradas`);
+    } else {
+      avisar("Escribe un nombre válido");
+    }
+    return;
+  }
+  if (el.dataset.reprogramar !== undefined) {
+    reprogramarPendientes();
+    renderResumen();
+    return;
+  }
+  if (el.dataset.bandejaCheck) {
+    const it = store.bandeja.find(x => x.id === el.dataset.bandejaCheck);
+    if (it) { it.hecho = el.checked; guardar(); renderBandeja(); }
+    return;
+  }
+  if (el.dataset.bandejaBorrar) {
+    store.bandeja = store.bandeja.filter(x => x.id !== el.dataset.bandejaBorrar);
+    guardar();
+    renderBandeja();
+    return;
+  }
+  if (el.dataset.verSemana) {
+    abrirHistorial(el.dataset.verSemana);
+    return;
+  }
+  if (el.dataset.borrarArchivo) {
+    if (!confirm(`¿Eliminar la semana ${el.dataset.borrarArchivo} del historial? No se puede deshacer.`)) return;
+    borrarArchivo(el.dataset.borrarArchivo);
+    renderResumen();
+    avisar("Semana eliminada del historial");
+    return;
+  }
+});
+
+document.addEventListener("keydown", ev => {
+  if (ev.key !== "Enter") return;
+  const input = ev.target.closest("input[data-input-tarea]");
+  if (!input) return;
+  const [dia, idx] = input.dataset.inputTarea.split("|");
+  agregarTarea(dia, Number(idx), input.value);
+});
+
+$("#btn-vista-dia").addEventListener("click", () => { vistaSemanaCompleta = false; renderSemana(); });
+$("#btn-vista-semana").addEventListener("click", () => { vistaSemanaCompleta = true; renderSemana(); });
+$("#campo-tipo").addEventListener("change", () => {
+  $("#campo-meta-caja").style.visibility = ($("#campo-tipo").value === "conteo") ? "visible" : "hidden";
+});
+$("#btn-habito-guardar").addEventListener("click", guardarHabito);
+$("#btn-habito-borrar").addEventListener("click", borrarHabito);
+$("#btn-habito-cancelar").addEventListener("click", cerrarModalHabito);
+
+$("#btn-descargar").addEventListener("click", () => {
+  const json = JSON.stringify(datosExportacion(), null, 2);
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `mi-semana-${store.semana_id}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  avisar("JSON descargado");
+});
+$("#btn-copiar").addEventListener("click", () => {
+  copiarTexto(JSON.stringify(datosExportacion(), null, 2), "JSON copiado al portapapeles");
+});
+$("#btn-whatsapp").addEventListener("click", () => {
+  copiarTexto(textoWhatsApp(), "Resumen copiado, pégalo en WhatsApp");
+});
+$("#btn-nueva-semana").addEventListener("click", () => {
+  const pendientes = store.pendientes_reprogramados.length;
+  const detalle = pendientes ? ` Se traerán ${pendientes} pendientes reprogramados.` : "";
+  if (!confirm(`¿Empezar una semana nueva? La actual se archiva y el horario queda limpio.${detalle} Tus hábitos se conservan.`)) return;
+  archivar(store);
+  store = semanaNueva(store.habitos, store.pendientes_reprogramados, store.nombres);
+  guardar();
+  $("#semana-id").textContent = store.semana_id;
+  refrescarTodo();
+  avisar("Semana nueva lista");
+});
+
+/* ================== arranque ================== */
+store = cargar();
+guardar();
+$("#semana-id").textContent = store.semana_id;
+refrescarTodo();
+
+let ultimoMinuto = new Date().getMinutes();
+setInterval(() => {
+  const fecha = new Date();
+  renderReloj(fecha);
+  if (fecha.getMinutes() !== ultimoMinuto) {
+    ultimoMinuto = fecha.getMinutes();
+    // Al cambiar de semana (domingo → lunes a medianoche) se archiva y se crea una nueva
+    if (store.semana_id !== idSemanaISO(fecha)) { store = cargar(); $("#semana-id").textContent = store.semana_id; }
+    refrescarTodo();
+  }
+}, 1000);
+
+// PWA: registrar el service worker solo cuando se sirve por http(s);
+// abierta como archivo local (file://) la app sigue funcionando igual, sin SW.
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
